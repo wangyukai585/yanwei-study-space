@@ -1,0 +1,24 @@
+{# 宏（macro）相当于模板里的函数，多个页面共用。 #}
+
+{# 状态标签：根据状态文字选择颜色。 #}
+{% macro status_tag(status) %}
+  {% set color = {
+    "已确认": "info", "使用中": "ok", "已完成": "mute", "已取消": "mute",
+    "管理员取消": "warn", "未签到释放": "bad",
+    "排队中": "info", "待确认": "warn", "已转正": "ok", "已退出": "mute", "已失效": "mute",
+    "可预约": "ok", "可候补": "warn", "不可用": "mute"
+  }.get(status, "mute") %}
+  <span class="tag {{ color }}">{{ status }}</span>
+{% endmacro %}
+
+{# 时段：12-11 14:00~16:00 #}
+{% macro slot(start, end) %}{{ start.strftime("%m-%d %H:%M") }}~{{ end.strftime("%H:%M") }}{% endmacro %}
+
+{# 时间下拉框 #}
+{% macro time_select(name, options, selected) %}
+  <select name="{{ name }}">
+    {% for t in options %}
+      <option value="{{ t }}" {% if t == selected %}selected{% endif %}>{{ t }}</option>
+    {% endfor %}
+  </select>
+{% endmacro %}

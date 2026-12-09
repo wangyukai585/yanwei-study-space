@@ -1,0 +1,8 @@
+# 运行所需
+Flask==3.0.3
+Flask-SQLAlchemy==3.1.1
+# 测试所需
+pytest==8.3.3
+pytest-cov==5.0.0
+# 仅导出 Word 文档时需要（scripts/build_docs.sh）
+python-docx==1.2.0

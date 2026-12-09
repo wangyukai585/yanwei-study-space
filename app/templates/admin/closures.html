@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% from "_macros.html" import time_select, slot, status_tag %}
+{% block title %}临时停用{% endblock %}
+{% block content %}
+<h1>临时停用</h1>
+
+<form class="card" method="post" action="{{ url_for('admin.add_closure') }}">
+  <h2>设置停用</h2>
+  <div class="form-row">
+    <div class="field"><label>空间</label>
+      <select name="space_id">
+        {% for s in spaces %}<option value="{{ s.id }}" {% if form.get("space_id") == s.id|string %}selected{% endif %}>{{ s.name }}（{{ s.location }}）</option>{% endfor %}
+      </select>
+    </div>
+    <div class="field"><label>日期</label><input type="date" name="date" value="{{ form.get('date', now.strftime('%Y-%m-%d')) }}" required></div>
+    <div class="field"><label>开始</label>{{ time_select("start", time_options, form.get("start", "08:00")) }}</div>
+    <div class="field"><label>结束</label>{{ time_select("end", time_options, form.get("end", "22:00")) }}</div>
+    <div class="field grow"><label>原因（会通知给学生）</label><input type="text" name="reason" value="{{ form.get('reason', '') }}" placeholder="如：投影仪故障维修" required></div>
+  </div>
+
+  {# 预览结果：点“预览影响”后才出现。 #}
+  {% if preview is not none %}
+    <div class="banner" style="margin-top:14px">
+      {% if preview %}
+        确认后将取消以下 {{ preview|length }} 个预约（不计学生违约），并使该时段的候补失效：
+        <table style="margin-top:6px">
+          {% for r in preview %}
+            <tr><td class="num">#{{ r.id }}</td><td>{{ r.user.name }}</td><td class="num">{{ slot(r.start_time, r.end_time) }}</td><td>{{ status_tag(r.status) }}</td></tr>
+          {% endfor %}
+        </table>
+      {% else %}
+        该时段内没有预约会受影响。
+      {% endif %}
+    </div>
+  {% endif %}
+
+  <div class="form-row" style="margin-top:14px">
+    {# 两个按钮提交到同一个地址，服务端靠 step 的值区分是预览还是确认。 #}
+    <button class="btn ghost" name="step" value="preview">预览影响</button>
+    <button class="btn" name="step" value="confirm" onclick="return confirm('确定停用吗？相交的预约会被取消。')">确认停用</button>
+  </div>
+</form>
+
+<div class="card">
+  <h2>停用记录</h2>
+  {% if not closures %}<div class="empty">暂无停用记录。</div>{% else %}
+  <table>
+    <tr><th>空间</th><th>停用时段</th><th>原因</th><th>操作人</th><th>操作</th></tr>
+    {% for c in closures %}
+    <tr>
+      <td>{{ c.space.name }}</td>
+      <td class="num">{{ slot(c.start_time, c.end_time) }}</td>
+      <td>{{ c.reason }}</td>
+      <td>{{ c.created_by }}</td>
+      <td>
+        <form class="inline" method="post" action="{{ url_for('admin.delete_closure', closure_id=c.id) }}">
+          <button class="btn small ghost">解除</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+</div>
+{% endblock %}

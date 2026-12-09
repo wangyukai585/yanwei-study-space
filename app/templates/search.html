@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_tag, time_select %}
+{% block title %}查询空间{% endblock %}
+{% block content %}
+<h1>查询空间</h1>
+
+{% if suspended %}
+  <div class="banner">你的预约资格已暂停至 {{ g.user.suspended_until.strftime("%m-%d %H:%M") }}，期间不能预约或候补（已有预约不受影响）。</div>
+{% endif %}
+
+{# 查询表单用 GET 提交：条件会出现在网址里，刷新页面或点返回都不会丢。 #}
+<form class="card" method="get">
+  <div class="form-row">
+    <div class="field"><label>日期</label><input type="date" name="date" value="{{ defaults.date }}" required></div>
+    <div class="field"><label>开始</label>{{ time_select("start", time_options, defaults.start) }}</div>
+    <div class="field"><label>结束</label>{{ time_select("end", time_options, defaults.end) }}</div>
+    <div class="field"><label>人数</label><input type="number" name="people" min="1" value="{{ defaults.people }}" style="width:80px"></div>
+    <div class="field"><label>校区</label>
+      <select name="campus">
+        <option value="">不限</option>
+        {% for c in campuses %}<option {% if args.get("campus") == c %}selected{% endif %}>{{ c }}</option>{% endfor %}
+      </select>
+    </div>
+    <label class="check"><input type="checkbox" name="projector" {% if "projector" in args %}checked{% endif %}> 需要投影</label>
+    <label class="check"><input type="checkbox" name="discussion" {% if "discussion" in args %}checked{% endif %}> 可讨论</label>
+    <button class="btn">查询</button>
+  </div>
+  <div class="hint" style="margin-top:10px">规则：整点或半点开始，单次 30 分钟至 4 小时，最多提前 7 天；每人最多同时持有 3 个预约。</div>
+</form>
+
+{% if results is not none %}
+  <div class="card">
+    <h2>{{ defaults.date }} {{ defaults.start }}~{{ defaults.end }} · {{ defaults.people }} 人 · 共 {{ results|length }} 间符合条件</h2>
+    {% if not results %}
+      <div class="empty">没有符合条件的空间。可以试试减少人数、取消设备要求，或换一个时段。</div>
+    {% else %}
+    <div class="table-scroll">
+    <table>
+      <tr><th>空间</th><th>位置</th><th>容量</th><th>设备</th><th>使用规则</th><th>状态</th><th>操作</th></tr>
+      {% for item in results %}
+        {% set s = item.space %}
+        <tr>
+          <td><b>{{ s.name }}</b></td>
+          <td>{{ s.location }}</td>
+          <td class="num">{{ s.capacity }} 人</td>
+          <td>{{ "投影" if s.has_projector else "—" }}{{ " · 可讨论" if s.allow_discussion else " · 静音" }}</td>
+          <td class="hint">{{ s.rules }}</td>
+          <td>{{ status_tag(item.state) }}{% if item.reason %}<div class="hint">{{ item.reason }}</div>{% endif %}</td>
+          <td>
+            {# 预约和候补的表单：用隐藏字段把查询条件原样带给服务端。 #}
+            {% if item.state in ("可预约", "可候补") %}
+              <form method="post" action="{{ url_for('student.reserve' if item.state == '可预约' else 'student.join_waitlist') }}">
+                <input type="hidden" name="space_id" value="{{ s.id }}">
+                <input type="hidden" name="date" value="{{ defaults.date }}">
+                <input type="hidden" name="start" value="{{ defaults.start }}">
+                <input type="hidden" name="end" value="{{ defaults.end }}">
+                <input type="hidden" name="people" value="{{ defaults.people }}">
+                {% if item.state == "可预约" %}
+                  <button class="btn small">预约</button>
+                {% else %}
+                  <button class="btn small ghost">加入候补</button>
+                {% endif %}
+              </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+    </table>
+    </div>
+    {% endif %}
+  </div>
+{% endif %}
+{% endblock %}

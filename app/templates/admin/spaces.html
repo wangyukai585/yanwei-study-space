@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% from "_macros.html" import time_select %}
+{% block title %}空间管理{% endblock %}
+{% block content %}
+<h1>空间管理</h1>
+
+{# 新增和修改共用一个表单：editing 有值时是修改，表单里预填现有资料。 #}
+<form class="card" method="post" action="{{ url_for('admin.save_space') }}">
+  <h2>{{ "修改空间：" ~ editing.name if editing else "新增空间" }}</h2>
+  {% if editing %}<input type="hidden" name="space_id" value="{{ editing.id }}">{% endif %}
+  <div class="form-row">
+    <div class="field"><label>名称</label><input type="text" name="name" value="{{ editing.name if editing }}" required></div>
+    <div class="field"><label>校区</label><input type="text" name="campus" value="{{ editing.campus if editing else '闵行校区' }}" required></div>
+    <div class="field"><label>楼宇</label><input type="text" name="building" value="{{ editing.building if editing }}" required></div>
+    <div class="field"><label>房间号</label><input type="text" name="room_no" value="{{ editing.room_no if editing }}" style="width:90px" required></div>
+    <div class="field"><label>容量</label><input type="number" name="capacity" min="1" value="{{ editing.capacity if editing else 4 }}" style="width:80px" required></div>
+    <div class="field"><label>开放</label>{{ time_select("open_time", time_options, editing.open_time if editing else "08:00") }}</div>
+    <div class="field"><label>关闭</label>{{ time_select("close_time", time_options, editing.close_time if editing else "22:00") }}</div>
+  </div>
+  <div class="form-row" style="margin-top:12px">
+    <label class="check"><input type="checkbox" name="has_projector" {% if editing and editing.has_projector %}checked{% endif %}> 有投影</label>
+    <label class="check"><input type="checkbox" name="allow_discussion" {% if editing and editing.allow_discussion %}checked{% endif %}> 可讨论</label>
+    <div class="field grow"><label>使用规则</label><input type="text" name="rules" value="{{ editing.rules if editing }}"></div>
+    <button class="btn">保存</button>
+    {% if editing %}<a class="btn ghost" href="{{ url_for('admin.spaces') }}">放弃修改</a>{% endif %}
+  </div>
+</form>
+
+<div class="card">
+  <h2>全部空间（{{ spaces|length }} 间）</h2>
+  <div class="table-scroll">
+  <table>
+    <tr><th>名称</th><th>位置</th><th>容量</th><th>设备</th><th>开放时间</th><th>签到码</th><th>状态</th><th>操作</th></tr>
+    {% for s in spaces %}
+    <tr>
+      <td><b>{{ s.name }}</b></td>
+      <td>{{ s.location }}</td>
+      <td class="num">{{ s.capacity }}</td>
+      <td>{{ "投影" if s.has_projector else "—" }}{{ " · 可讨论" if s.allow_discussion else " · 静音" }}</td>
+      <td class="num">{{ s.open_time }}~{{ s.close_time }}</td>
+      <td class="num">{{ s.checkin_code }}</td>
+      <td>{% if s.is_active %}<span class="tag ok">启用</span>{% else %}<span class="tag mute">长期停用</span>{% endif %}</td>
+      <td>
+        <a class="btn small ghost" href="{{ url_for('admin.spaces', edit=s.id) }}">修改</a>
+        <form class="inline" method="post" action="{{ url_for('admin.toggle_space', space_id=s.id) }}">
+          <button class="btn small ghost">{{ "停用" if s.is_active else "启用" }}</button>
+        </form>
+        <form class="inline" method="post" action="{{ url_for('admin.delete_space', space_id=s.id) }}"
+              onsubmit="return confirm('确定删除 {{ s.name }} 吗？')">
+          <button class="btn small danger">删除</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  <div class="hint" style="margin-top:8px">签到码张贴在房间门口，学生到场后输入它完成签到。有未结束预约的空间不能直接停用或删除，需先用“临时停用”处理。</div>
+</div>
+{% endblock %}

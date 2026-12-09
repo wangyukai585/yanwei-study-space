@@ -1,0 +1,143 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_tag, slot %}
+{% block title %}个人中心{% endblock %}
+{% block content %}
+<h1>个人中心</h1>
+
+<div class="stats">
+  <div class="stat"><div class="k">进行中的预约</div><div class="v">{{ active_reservations|length }} <small>/ 3 个</small></div></div>
+  <div class="stat"><div class="k">近 30 天违约分</div><div class="v">{{ points }} <small>/ 满 4 分暂停 7 天</small></div></div>
+  <div class="stat"><div class="k">预约资格</div>
+    <div class="v" style="font-size:18px;padding-top:6px">
+      {% if suspended %}<span class="tag bad">暂停至 {{ g.user.suspended_until.strftime("%m-%d %H:%M") }}</span>
+      {% else %}<span class="tag ok">正常</span>{% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2>进行中的预约</h2>
+  {% if not active_reservations %}<div class="empty">暂无预约，去<a href="{{ url_for('student.search') }}">查询空间</a>。</div>{% else %}
+  <div class="table-scroll">
+  <table>
+    <tr><th>预约号</th><th>空间</th><th>时段</th><th>人数</th><th>状态</th><th>操作</th></tr>
+    {% for r in active_reservations %}
+    <tr>
+      <td class="num">#{{ r.id }}</td>
+      <td><b>{{ r.space.name }}</b><div class="hint">{{ r.space.location }}</div></td>
+      <td class="num">{{ slot(r.start_time, r.end_time) }}</td>
+      <td class="num">{{ r.people }}</td>
+      <td>{{ status_tag(r.status) }}</td>
+      <td>
+        {% if r.status == "已确认" %}
+          {# 到了签到窗口才显示签到框；否则提示几点可以签到。 #}
+          {% if r.checkin_open <= now <= r.checkin_deadline %}
+            <form class="inline" method="post" action="{{ url_for('student.check_in', reservation_id=r.id) }}">
+              <input type="text" name="code" placeholder="门口签到码" required>
+              <button class="btn small">签到</button>
+            </form>
+          {% else %}
+            <span class="hint">{{ r.checkin_open.strftime("%H:%M") }}~{{ r.checkin_deadline.strftime("%H:%M") }} 签到</span>
+          {% endif %}
+          {% if now < r.start_time %}
+            <form class="inline" method="post" action="{{ url_for('student.cancel', reservation_id=r.id) }}"
+                  onsubmit="return confirm('确定取消该预约吗？距开始不足 2 小时取消会记 1 分违约。')">
+              <button class="btn small danger">取消</button>
+            </form>
+          {% endif %}
+        {% elif r.status == "使用中" %}
+          <form class="inline" method="post" action="{{ url_for('student.check_out', reservation_id=r.id) }}"
+                onsubmit="return confirm('确定提前签退吗？')">
+            <button class="btn small ghost">签退</button>
+          </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>我的候补</h2>
+  {% if not entries %}<div class="empty">暂无候补记录。</div>{% else %}
+  <div class="table-scroll">
+  <table>
+    <tr><th>空间</th><th>时段</th><th>入队时间</th><th>状态</th><th>操作</th></tr>
+    {% for e in entries %}
+    <tr>
+      <td><b>{{ e.space.name }}</b></td>
+      <td class="num">{{ slot(e.start_time, e.end_time) }}</td>
+      <td class="num">{{ e.joined_at.strftime("%m-%d %H:%M") }}</td>
+      <td>{{ status_tag(e.status) }}
+        {% if e.status == "待确认" %}<div class="hint">请在 {{ e.offer_until.strftime("%H:%M") }} 前确认</div>{% endif %}</td>
+      <td>
+        {% if e.status == "待确认" %}
+          <form class="inline" method="post" action="{{ url_for('student.confirm_waitlist', entry_id=e.id) }}">
+            <button class="btn small">确认机会</button>
+          </form>
+        {% endif %}
+        {% if e.status in ("排队中", "待确认") %}
+          <form class="inline" method="post" action="{{ url_for('student.leave_waitlist', entry_id=e.id) }}">
+            <button class="btn small danger">退出</button>
+          </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>通知
+    {% if unread_count %}
+      <form class="inline" method="post" action="{{ url_for('student.read_notifications') }}" style="margin-left:8px">
+        <button class="btn small ghost">全部标为已读</button>
+      </form>
+    {% endif %}
+  </h2>
+  {% if not notifications %}<div class="empty">暂无通知。</div>{% else %}
+  <table>
+    {% for n in notifications %}
+    <tr>
+      <td class="num hint" style="width:110px">{{ n.created_at.strftime("%m-%d %H:%M") }}</td>
+      <td>{% if not n.is_read %}<span class="tag bad">新</span> {% endif %}{{ n.content }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>历史预约</h2>
+  {% if not past_reservations %}<div class="empty">暂无历史记录。</div>{% else %}
+  <table>
+    <tr><th>预约号</th><th>空间</th><th>时段</th><th>状态</th></tr>
+    {% for r in past_reservations %}
+    <tr><td class="num">#{{ r.id }}</td><td>{{ r.space.name }}</td><td class="num">{{ slot(r.start_time, r.end_time) }}</td><td>{{ status_tag(r.status) }}</td></tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>违约记录</h2>
+  {% if not penalties %}<div class="empty">没有违约记录，继续保持。</div>{% else %}
+  <table>
+    <tr><th>时间</th><th>原因</th><th>分数</th><th>状态</th></tr>
+    {% for p in penalties %}
+    <tr>
+      <td class="num">{{ p.created_at.strftime("%m-%d %H:%M") }}</td>
+      <td>{{ p.reason }}（{{ p.reservation.space.name }}）</td>
+      <td class="num">{{ p.points }}</td>
+      <td>{% if p.revoked %}<span class="tag mute">已撤销</span>{% else %}<span class="tag bad">有效</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  <div class="hint" style="margin-top:8px">如因网络、设备故障被误记，请联系管理员核实后撤销。</div>
+  {% endif %}
+</div>
+{% endblock %}

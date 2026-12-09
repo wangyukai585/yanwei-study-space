@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "_macros.html" import slot %}
+{% block title %}违约处理{% endblock %}
+{% block content %}
+<h1>违约处理</h1>
+<div class="card">
+  <div class="hint" style="margin-bottom:10px">规则：距开始不足 2 小时取消记 1 分，未签到记 2 分；近 30 天累计 4 分暂停预约资格 7 天。确属网络、设备等故障造成的误记，可填写依据后撤销，系统会重新计算分数和资格。</div>
+  {% if not penalties %}<div class="empty">暂无违约记录。</div>{% else %}
+  <div class="table-scroll">
+  <table>
+    <tr><th>时间</th><th>学生</th><th>原因</th><th>相关预约</th><th>分数</th><th>状态 / 操作</th></tr>
+    {% for p in penalties %}
+    <tr>
+      <td class="num">{{ p.created_at.strftime("%m-%d %H:%M") }}</td>
+      <td>{{ p.user.name }}</td>
+      <td>{{ p.reason }}</td>
+      <td>{{ p.reservation.space.name }} <span class="num">{{ slot(p.reservation.start_time, p.reservation.end_time) }}</span></td>
+      <td class="num">{{ p.points }}</td>
+      <td>
+        {% if p.revoked %}
+          <span class="tag mute">已撤销</span> <span class="hint">依据：{{ p.revoke_note }}</span>
+        {% else %}
+          <form class="inline" method="post" action="{{ url_for('admin.revoke_penalty', penalty_id=p.id) }}">
+            <input type="text" name="note" placeholder="撤销依据" style="width:180px" required>
+            <button class="btn small danger">撤销</button>
+          </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

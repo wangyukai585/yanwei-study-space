@@ -1,0 +1,53 @@
+{# 所有页面的公共骨架：导航栏、时间条、提示消息。其他页面用 extends 继承它，只填 content 部分。 #}
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}研位{% endblock %} · 校园学习空间预约</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+{% if g.user %}
+  <nav class="nav">
+    <span class="logo">研位<small>校园学习空间预约与候补系统</small></span>
+    <div class="links">
+      {# request.endpoint 是当前页面对应的路由名，用它给当前菜单项加高亮。 #}
+      {% if g.user.is_admin %}
+        <a href="{{ url_for('admin.reservations') }}" class="{{ 'on' if request.endpoint == 'admin.reservations' }}">预约总览</a>
+        <a href="{{ url_for('admin.spaces') }}" class="{{ 'on' if request.endpoint == 'admin.spaces' }}">空间管理</a>
+        <a href="{{ url_for('admin.closures') }}" class="{{ 'on' if request.endpoint in ('admin.closures', 'admin.add_closure') }}">临时停用</a>
+        <a href="{{ url_for('admin.penalties') }}" class="{{ 'on' if request.endpoint == 'admin.penalties' }}">违约处理</a>
+        <a href="{{ url_for('admin.logs') }}" class="{{ 'on' if request.endpoint == 'admin.logs' }}">操作日志</a>
+      {% else %}
+        <a href="{{ url_for('student.search') }}" class="{{ 'on' if request.endpoint == 'student.search' }}">查询空间</a>
+        <a href="{{ url_for('student.me') }}" class="{{ 'on' if request.endpoint == 'student.me' }}">个人中心
+          {% if unread_count %}<span class="dot">{{ unread_count }}</span>{% endif %}</a>
+      {% endif %}
+    </div>
+    <span class="who">{{ g.user.name }}（{{ "管理员" if g.user.is_admin else "学生" }}） · <a href="{{ url_for('auth.logout') }}">退出</a></span>
+  </nav>
+
+  <div class="clockbar">
+    <span>系统时间 <b>{{ now.strftime("%Y-%m-%d %H:%M") }}</b></span>
+    {% if clock_offset %}<span class="sim">模拟时间：已拨快 {{ clock_offset }} 分钟</span>{% endif %}
+    {# 演示时钟只有管理员能调。 #}
+    {% if g.user.is_admin %}
+      <form method="post" action="{{ url_for('admin.clock') }}">
+        演示时钟：拨快 <input type="number" name="minutes" min="1" value="30"> 分钟
+        <button class="btn small ghost" name="action" value="advance">确定</button>
+        <button class="btn small ghost" name="action" value="reset">恢复真实时间</button>
+      </form>
+    {% endif %}
+  </div>
+{% endif %}
+
+<main class="wrap">
+  {# 显示服务端用 flash() 存下的提示，成功为绿色、失败为红色。 #}
+  {% for category, message in get_flashed_messages(with_categories=true) %}
+    <div class="flash {{ category }}">{{ message }}</div>
+  {% endfor %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

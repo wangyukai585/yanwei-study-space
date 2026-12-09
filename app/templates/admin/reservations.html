@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_tag, slot %}
+{% block title %}预约总览{% endblock %}
+{% block content %}
+<h1>预约总览</h1>
+
+<form class="card" method="get">
+  <div class="form-row">
+    <div class="field"><label>日期</label><input type="date" name="date" value="{{ date }}"></div>
+    <button class="btn">查看</button>
+  </div>
+</form>
+
+<div class="card">
+  <h2>{{ date }} 的预约（{{ reservations|length }} 条）</h2>
+  {% if not reservations %}<div class="empty">当天没有预约。</div>{% else %}
+  <div class="table-scroll">
+  <table>
+    <tr><th>预约号</th><th>空间</th><th>时段</th><th>预约人</th><th>人数</th><th>状态</th><th>签到</th><th>结束</th></tr>
+    {% for r in reservations %}
+    <tr>
+      <td class="num">#{{ r.id }}</td>
+      <td>{{ r.space.name }}</td>
+      <td class="num">{{ slot(r.start_time, r.end_time) }}</td>
+      <td>{{ r.user.name }}</td>
+      <td class="num">{{ r.people }}</td>
+      <td>{{ status_tag(r.status) }}</td>
+      <td class="num">{{ r.checkin_at.strftime("%H:%M") if r.checkin_at else "—" }}</td>
+      <td class="num">{{ r.checkout_at.strftime("%H:%M") if r.checkout_at else "—" }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  </div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h2>{{ date }} 的候补（{{ entries|length }} 条）</h2>
+  {% if not entries %}<div class="empty">当天没有候补。</div>{% else %}
+  <table>
+    <tr><th>空间</th><th>时段</th><th>候补人</th><th>入队时间</th><th>状态</th><th>确认截止</th></tr>
+    {% for e in entries %}
+    <tr>
+      <td>{{ e.space.name }}</td>
+      <td class="num">{{ slot(e.start_time, e.end_time) }}</td>
+      <td>{{ e.user.name }}</td>
+      <td class="num">{{ e.joined_at.strftime("%m-%d %H:%M") }}</td>
+      <td>{{ status_tag(e.status) }}</td>
+      <td class="num">{{ e.offer_until.strftime("%H:%M") if e.status == "待确认" else "—" }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+</div>
+{% endblock %}

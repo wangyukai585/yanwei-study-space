@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}操作日志{% endblock %}
+{% block content %}
+<h1>操作日志</h1>
+<div class="card">
+  <div class="hint" style="margin-bottom:10px">最近 100 条。日志只增不改，用于追查“谁在什么时候做了什么”。</div>
+  {% if not logs %}<div class="empty">暂无日志。</div>{% else %}
+  <table>
+    <tr><th style="width:120px">时间</th><th style="width:100px">操作者</th><th style="width:130px">动作</th><th>详情</th></tr>
+    {% for l in logs %}
+    <tr><td class="num">{{ l.created_at.strftime("%m-%d %H:%M") }}</td><td>{{ l.actor }}</td><td>{{ l.action }}</td><td>{{ l.detail }}</td></tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+</div>
+{% endblock %}
